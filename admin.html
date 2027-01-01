@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CyberSecurity Lab — Admin</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f31;--line:#29364b;--blue:#38bdf8;--muted:#9aa9bd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf4ff;font:15px/1.5 system-ui,Arial;padding:24px}
+main{max-width:1000px;margin:auto}h1,h2{margin:0 0 12px}h1{color:var(--blue)}p,.muted{color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+button,input{font:inherit;border-radius:8px;padding:11px 13px}button{background:#0284c7;color:white;border:0;cursor:pointer}button.secondary{background:#334155}input{width:min(100%,520px);background:#0b1220;color:white;border:1px solid var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.notice{border-left:4px solid #f59e0b;padding:10px 14px;background:#302817;border-radius:6px}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}code{overflow-wrap:anywhere;color:#bae6fd}
+@media(max-width:650px){body{padding:14px}table{font-size:13px}}
+</style></head>
+<body><main>
+<h1>CyberSecurity Lab</h1><p>Static, browser-only awareness demonstration</p>
+<div class="card">
+<h2>Create a visitor link</h2>
+<p>Deploy this folder to a static HTTPS host first. Then generate a link to the visitor demonstration.</p>
+<div class="row"><button id="make">Generate link</button><input id="link" readonly placeholder="Your visitor link will appear here"><button class="secondary" id="copy">Copy</button></div>
+<p class="muted" id="status" aria-live="polite"></p>
+</div>
+<div class="notice"><strong>Important limitation:</strong> this admin page cannot see data from other people's browsers. There is no backend, database, or remote communication service. The report list below only reads this browser's own local storage.</div>
+<div class="card">
+<h2>Local experiment reports</h2>
+<p>Reports created on this same browser profile only. Opening the visitor link on a phone will not send its report here.</p>
+<div class="row"><button class="secondary" id="refresh">Refresh reports</button><button class="secondary" id="clear">Clear local reports</button></div>
+<div id="reports" class="muted">No local reports loaded.</div>
+</div>
+<div class="card"><h2>Privacy boundary</h2><ul>
+<li>Device/browser characteristics are approximate and can be inaccurate or spoofed.</li>
+<li>GPS requires an explicit browser permission prompt.</li>
+<li>Camera and microphone require HTTPS (or localhost) and explicit permission. This demo starts them only after the visitor presses a button.</li>
+<li>Photos/videos remain in the visitor's browser and are not uploaded anywhere.</li>
+<li>Saved passwords, payment-card vaults, contacts and private files are not accessible to ordinary webpages.</li>
+</ul></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+$('make').addEventListener('click',()=>{
+  const base=location.href.replace(/admin\.html(?:[?#].*)?$/,'');
+  const token=crypto.randomUUID();
+  const url=new URL('visitor.html',base); url.searchParams.set('session',token);
+  $('link').value=url.href; $('status').textContent='Link generated. It becomes usable after this site is deployed on HTTPS.';
+});
+$('copy').addEventListener('click',async()=>{
+  if(!$('link').value){$('status').textContent='Generate a link first.';return;}
+  try{await navigator.clipboard.writeText($('link').value);$('status').textContent='Copied.';}
+  catch{$('link').select();$('status').textContent='Select and copy the link manually.';}
+});
+function load(){
+ const rows=JSON.parse(localStorage.getItem('csl_reports')||'[]');
+ if(!rows.length){$('reports').textContent='No reports in this browser. Remote visitor reports are not available in a frontend-only project.';return;}
+ $('reports').innerHTML='<table><thead><tr><th>Session</th><th>Visited</th><th>Device</th><th>Browser</th><th>Screen</th></tr></thead><tbody>'+
+ rows.map(r=>`<tr><td><code>${escapeHtml(r.session||'local')}</code></td><td>${escapeHtml(r.time)}</td><td>${escapeHtml(r.device)}</td><td>${escapeHtml(r.browser)}</td><td>${escapeHtml(r.screen)}</td></tr>`).join('')+'</tbody></table>';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('refresh').onclick=load;
+$('clear').onclick=()=>{if(confirm('Clear reports stored in this browser?')){localStorage.removeItem('csl_reports');load();}};
+load();
+</script></body></html>

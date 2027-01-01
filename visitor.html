@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CyberSecurity Lab — Visitor Demo</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f31;--line:#29364b;--blue:#38bdf8;--muted:#9aa9bd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf4ff;font:15px/1.55 system-ui,Arial;padding:22px}
+main{max-width:900px;margin:auto}h1,h2{margin:0 0 12px}h1{color:var(--blue)}p{color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.item{padding:10px;border-bottom:1px solid var(--line)}.item small{display:block;color:var(--muted)}button{font:inherit;border:0;border-radius:8px;padding:11px 14px;background:#0284c7;color:white;cursor:pointer;margin:4px}
+button.secondary{background:#334155}.warning{border-left:4px solid #f59e0b;background:#302817;padding:12px;border-radius:6px}
+video,canvas{width:100%;max-width:520px;background:#020617;border-radius:10px;margin-top:10px}#result{color:#a7f3d0;overflow-wrap:anywhere}
+</style></head>
+<body><main>
+<h1>Cybersecurity awareness demonstration</h1>
+<p>This page shows what a normal webpage can observe and where browser protections apply.</p>
+<div class="warning"><strong>Transparent demo:</strong> basic browser information is displayed here. Nothing is sent to an administrator or uploaded. Camera and location are optional and require your action and browser permission.</div>
+<div class="card"><h2>Browser and device information</h2><div id="facts" class="grid"></div><p id="saveStatus"></p></div>
+<div class="card"><h2>Optional location experiment</h2><p>Press the button to ask the browser for location permission. Coordinates are shown only on this page.</p><button id="loc">Request location</button><p id="location" aria-live="polite"></p></div>
+<div class="card"><h2>Optional camera experiment</h2><p>Camera starts only after you press Start camera and approve the browser prompt. Use Capture photo or Start recording yourself. Media stays on this device; it is never uploaded.</p>
+<button id="start">Start camera</button><button id="photo" class="secondary" disabled>Capture photo</button><button id="record" class="secondary" disabled>Start recording</button><button id="stop" class="secondary" disabled>Stop camera</button>
+<div><video id="preview" autoplay playsinline muted></video></div><canvas id="canvas" hidden></canvas><p id="mediaStatus" aria-live="polite"></p><div id="downloads"></div>
+</div>
+<div class="card"><h2>What this page cannot access</h2><ul><li>Saved passwords or password-manager vaults.</li><li>Saved payment card details.</li><li>Private files, contacts, or data belonging to other apps.</li><li>Camera or microphone without a permission prompt and user action.</li></ul></div>
+<div class="card"><h2>Phishing awareness</h2><p>Never type real credentials into an unfamiliar page. This demo has no login form and does not request passwords. Check the domain, use a password manager, and enable multi-factor authentication.</p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const ua=navigator.userAgent;
+let device=/iPad|Tablet/i.test(ua)?'Tablet':(/Android|iPhone|iPod|Mobile/i.test(ua)?'Mobile':'Desktop / laptop');
+let browser=/Edg\//i.test(ua)?'Edge':(/Firefox\//i.test(ua)?'Firefox':(/Chrome\//i.test(ua)?'Chrome':(/Safari\//i.test(ua)?'Safari':'Other / unknown')));
+let os=/Windows/i.test(ua)?'Windows':(/Android/i.test(ua)?'Android':(/iPhone|iPad|iPod/i.test(ua)?'iOS / iPadOS':(/Mac OS/i.test(ua)?'macOS':(/Linux/i.test(ua)?'Linux / other':'Unknown'))));
+const facts=[
+ ['Device estimate',device],['Operating system estimate',os],['Browser estimate',browser],
+ ['Screen',`${screen.width} × ${screen.height}`],['Viewport',`${innerWidth} × ${innerHeight}`],
+ ['Language',navigator.language],['Time zone',Intl.DateTimeFormat().resolvedOptions().timeZone],
+ ['Logical CPU threads',navigator.hardwareConcurrency||'Unavailable'],
+ ['Touch points',navigator.maxTouchPoints],['Platform hint',navigator.userAgentData?.platform||navigator.platform||'Not exposed'],
+ ['Connection hint',navigator.connection?.effectiveType||'Not exposed'],['Cookies enabled',navigator.cookieEnabled?'Yes':'No']
+];
+$('facts').innerHTML=facts.map(([k,v])=>`<div class="item"><small>${k}</small>${String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</div>`).join('');
+const report={session:new URLSearchParams(location.search).get('session')||'no-session',time:new Date().toLocaleString(),device,browser,screen:`${screen.width}x${screen.height}`};
+try{const all=JSON.parse(localStorage.getItem('csl_reports')||'[]');all.push(report);localStorage.setItem('csl_reports',JSON.stringify(all.slice(-50)));$('saveStatus').textContent='A local-only report was saved in this browser profile. It is not visible on another device.';}catch{$('saveStatus').textContent='Local report storage unavailable.';}
+$('loc').onclick=()=>{if(!navigator.geolocation){$('location').textContent='Geolocation unavailable.';return;}$('location').textContent='Waiting for browser permission…';navigator.geolocation.getCurrentPosition(p=>$('location').textContent=`Location granted: ${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)} (shown locally only).`,e=>$('location').textContent=`Not available: ${e.message}`,{enableHighAccuracy:false,timeout:12000});};
+let stream=null,recorder=null,chunks=[];
+$('start').onclick=async()=>{try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera API unavailable. Use a supported browser over HTTPS.');stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});$('preview').srcObject=stream;$('photo').disabled=false;$('record').disabled=false;$('stop').disabled=false;$('mediaStatus').textContent='Camera is active. Preview is local to this page.';}catch(e){$('mediaStatus').textContent='Camera not started: '+e.message;}};
+$('photo').onclick=()=>{if(!stream)return;const v=$('preview'),c=$('canvas');c.width=v.videoWidth;c.height=v.videoHeight;if(!c.width){$('mediaStatus').textContent='Camera is not ready yet.';return;}c.getContext('2d').drawImage(v,0,0);c.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);addDownload(url,'cyber-awareness-photo.jpg','Download captured photo');$('mediaStatus').textContent='Photo captured locally. Download it if you want to keep it.';},'image/jpeg',.92);};
+$('record').onclick=()=>{if(!stream)return;if(!window.MediaRecorder){$('mediaStatus').textContent='Video recording is not supported in this browser.';return;}chunks=[];try{recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});const url=URL.createObjectURL(blob);addDownload(url,'cyber-awareness-video.webm','Download recorded video');$('mediaStatus').textContent='Recording finished. Video remains local; download it if desired.';};recorder.start();$('record').disabled=true;$('mediaStatus').textContent='Recording. Press Stop recording to finish.';const stopBtn=$('stop');stopBtn.textContent='Stop recording';stopBtn.onclick=stopRecording;}catch(e){$('mediaStatus').textContent='Could not record: '+e.message;}};
+function stopRecording(){if(recorder&&recorder.state!=='inactive')recorder.stop();$('record').disabled=false;$('stop').textContent='Stop camera';$('stop').onclick=stopCamera;}
+function stopCamera(){if(recorder&&recorder.state!=='inactive')stopRecording();if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$('preview').srcObject=null;$('photo').disabled=true;$('record').disabled=true;$('stop').disabled=true;$('mediaStatus').textContent='Camera stopped.';}
+$('stop').onclick=stopCamera;
+function addDownload(url,name,label){const a=document.createElement('a');a.href=url;a.download=name;a.textContent=label;a.style.display='inline-block';a.style.margin='8px';a.style.color='#7dd3fc';$('downloads').appendChild(a);}
+window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());});
+</script></body></html>
